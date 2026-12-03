@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Post-quantum TLS.** The client and the server now run rustls on the aws-lc-rs provider and prefer the hybrid key exchange X25519MLKEM768. The `ring` provider, which cannot do ML-KEM, is no longer built. The server's own TLS is TLS 1.3 only. Classical key exchange remains as a fallback for peers that do not support the hybrid; `ghf-server serve --tls-require-pq` (`GHF_TLS_REQUIRE_PQ`) removes it. Server certificates may use ML-DSA keys. See [Post-quantum TLS](docs/server.md).
+
 ## 0.1.0-rc.4 — 2026-11-08
 
 ### Fixed

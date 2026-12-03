@@ -6,6 +6,7 @@ mod prune;
 mod store;
 #[cfg(test)]
 mod tests;
+mod tls;
 mod ui;
 
 use std::net::SocketAddr;
@@ -48,6 +49,10 @@ enum Command {
         /// PEM private key.
         #[arg(long, env = "GHF_TLS_KEY", requires = "tls_cert")]
         tls_key: Option<PathBuf>,
+        /// Offer only the post-quantum hybrid key exchange (X25519MLKEM768)
+        /// and refuse clients that cannot do it.
+        #[arg(long, env = "GHF_TLS_REQUIRE_PQ", requires = "tls_cert")]
+        tls_require_pq: bool,
         /// Default retention after finalization.
         #[arg(long, default_value = "30d")]
         after_finalize: String,
@@ -220,6 +225,7 @@ fn main() {
             listen,
             tls_cert,
             tls_key,
+            tls_require_pq,
             after_finalize,
             unfinalized_cap,
             prune_interval,
@@ -240,7 +246,7 @@ fn main() {
             rt.block_on(serve(
                 state,
                 listen,
-                tls_cert.zip(tls_key),
+                tls_cert.zip(tls_key).map(|(c, k)| (c, k, tls_require_pq)),
                 interval,
                 server_id,
             ));
@@ -251,7 +257,7 @@ fn main() {
 async fn serve(
     state: http::Shared,
     listen: SocketAddr,
-    tls: Option<(PathBuf, PathBuf)>,
+    tls: Option<(PathBuf, PathBuf, bool)>,
     prune_interval_ms: i64,
     server_id: String,
 ) {
@@ -294,10 +300,10 @@ async fn serve(
         env!("CARGO_PKG_VERSION")
     );
     match tls {
-        Some((cert, key)) => {
-            let config = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
-                .await
-                .unwrap_or_else(|e| die(format!("TLS: {e}")));
+        Some((cert, key, require_pq)) => {
+            let config =
+                tls::load(&cert, &key, require_pq).unwrap_or_else(|e| die(format!("TLS: {e}")));
+            let config = axum_server::tls_rustls::RustlsConfig::from_config(Arc::new(config));
             let handle = axum_server::Handle::new();
             let h = handle.clone();
             tokio::spawn(async move {

@@ -20,6 +20,7 @@ mod tail;
 #[cfg(test)]
 mod testutil;
 mod timing;
+mod tls;
 mod watch;
 mod workspace;
 

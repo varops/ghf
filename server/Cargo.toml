@@ -17,10 +17,12 @@ rusqlite.workspace = true
 humantime.workspace = true
 axum.workspace = true
 axum-server.workspace = true
+rustls.workspace = true
 tokio.workspace = true
 similar.workspace = true
 
 [dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto", "pem"] }
 tower = { version = "0.5", features = ["util"] }
 
 [lints]
