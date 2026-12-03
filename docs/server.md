@@ -31,6 +31,10 @@ ghf-server --data-dir /var/lib/ghf serve \
 - Pass `--tls-cert` and `--tls-key` (PEM), and the server terminates TLS itself.
 - Run it on loopback behind a reverse proxy that terminates TLS.
 
+**Post-quantum TLS.** When the server terminates TLS itself, it speaks TLS 1.3 only and prefers the post-quantum hybrid key exchange X25519MLKEM768 (ML-KEM-768 combined with X25519). The ghf client prefers it too, so connections between current versions use it. Older clients that offer only classical key exchange still connect. Once every client is current, pass `--tls-require-pq` to offer only X25519MLKEM768 and refuse the rest.
+
+For the certificate, use an ML-DSA key, or RSA 3072 or larger, or ECDSA P-384. A key on P-256 or Ed25519, or RSA below 3072 bits, still works but is the weakest link once key exchange is post-quantum. A public CA may not issue ML-DSA certificates yet; a private CA can, and current ghf clients accept them. Behind a reverse proxy, configure the same in the proxy: for nginx or Caddy that is a TLS library with X25519MLKEM768 support (OpenSSL 3.5 or later) and the group listed first.
+
 **Settings.** Every flag also reads an environment variable:
 
 | Setting | Flag | Variable |
@@ -39,6 +43,7 @@ ghf-server --data-dir /var/lib/ghf serve \
 | Listen address | `--listen` | `GHF_LISTEN` |
 | TLS certificate | `--tls-cert` | `GHF_TLS_CERT` |
 | TLS key | `--tls-key` | `GHF_TLS_KEY` |
+| Refuse clients without post-quantum key exchange | `--tls-require-pq` | `GHF_TLS_REQUIRE_PQ` |
 
 The server logs to stderr.
 
