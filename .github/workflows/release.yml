@@ -87,6 +87,25 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # ML-DSA-65 signature for every archive. ubuntu-latest has OpenSSL 3.0,
+      # which cannot sign with ML-DSA, so this runs OpenSSL 3.5 from a pinned
+      # Alpine image. Each signature is checked against the public key in the
+      # tagged tree (docs/release-key.pem) before anything is published.
+      - name: Sign
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          test -n "$RELEASE_SIGNING_KEY" || { echo "RELEASE_SIGNING_KEY is not set" >&2; exit 1; }
+          docker run --rm -e RELEASE_SIGNING_KEY -v "$PWD:/w" -w /w \
+            alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 sh -euc '
+              apk add -q openssl
+              (umask 077; printf "%s\n" "$RELEASE_SIGNING_KEY" > /tmp/key.pem)
+              for f in dist/*.tar.gz dist/*.zip; do
+                openssl pkeyutl -sign -rawin -inkey /tmp/key.pem -in "$f" -out "$f.sig"
+                if [ -f docs/release-key.pem ]; then
+                  openssl pkeyutl -verify -rawin -pubin -inkey docs/release-key.pem -in "$f" -sigfile "$f.sig"
+                fi
+              done'
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}

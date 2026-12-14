@@ -355,6 +355,8 @@ unfinalized_cap = "90d"
 | `GHF_SYNC` | `manual` disables background sync |
 | `GHF_CONFIG_DIR` | User config directory (default `$XDG_CONFIG_HOME/ghf` or `~/.config/ghf`) |
 | `GHF_ALLOW_INSECURE` | `1` allows plain `http://` to non-local hosts |
+| `GHF_CA_CERT` | PEM file of CA certificates to trust instead of the public roots, for a server with a private (for example ML-DSA) certificate |
+| `GHF_TLS_ALLOW_CLASSICAL` | `1` allows classical key exchange with a server that cannot do X25519MLKEM768 |
 | `GHF_GC_GRACE` | Minimum object age before local GC deletes it (default `1h`) |
 | `GHF_IDEMPOTENCY_STALE` | Age after which an unfinished idempotency key counts as crashed and may run again (default `10m`) |
 | `GHF_TIMING` | Print capture phase timings to stderr |

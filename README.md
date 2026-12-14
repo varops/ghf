@@ -39,7 +39,16 @@ Requirements:
 cargo install --git https://github.com/varops/ghf git-hf ghf-server
 ```
 
-You can also download the binaries from [Releases](https://github.com/varops/ghf/releases). The client installs under two names that run the same program: `ghf`, and `git-hf`, which Git runs as `git hf`. Use whichever you prefer.
+You can also download the binaries from [Releases](https://github.com/varops/ghf/releases). Each archive has an ML-DSA-65 signature next to it (`.sig`), made with the key in [docs/release-key.pem](docs/release-key.pem). To check one, with OpenSSL 3.5 or later:
+
+```bash
+openssl pkeyutl -verify -rawin -pubin -inkey release-key.pem \
+  -in ghf-v0.1.0-x86_64-unknown-linux-gnu.tar.gz -sigfile ghf-v0.1.0-x86_64-unknown-linux-gnu.tar.gz.sig
+```
+
+Take `release-key.pem` from this repository rather than from the archive you are checking.
+
+The client installs under two names that run the same program: `ghf`, and `git-hf`, which Git runs as `git hf`. Use whichever you prefer.
 
 ## Quick start
 

@@ -31,9 +31,25 @@ ghf-server --data-dir /var/lib/ghf serve \
 - Pass `--tls-cert` and `--tls-key` (PEM), and the server terminates TLS itself.
 - Run it on loopback behind a reverse proxy that terminates TLS.
 
-**Post-quantum TLS.** When the server terminates TLS itself, it speaks TLS 1.3 only and prefers the post-quantum hybrid key exchange X25519MLKEM768 (ML-KEM-768 combined with X25519). The ghf client prefers it too, so connections between current versions use it. Older clients that offer only classical key exchange still connect. Once every client is current, pass `--tls-require-pq` to offer only X25519MLKEM768 and refuse the rest.
+**Post-quantum TLS.** When the server terminates TLS itself, it speaks TLS 1.3 only, and the only key exchange it accepts is the post-quantum hybrid X25519MLKEM768 (ML-KEM-768 combined with X25519). The ghf client offers only that hybrid too. Clients older than 0.1.0-rc.6, and other TLS clients without ML-KEM, are refused with a handshake failure. To let them in while you upgrade them, pass `--tls-allow-classical`; on the client side, `GHF_TLS_ALLOW_CLASSICAL=1` does the same.
 
-For the certificate, use an ML-DSA key, or RSA 3072 or larger, or ECDSA P-384. A key on P-256 or Ed25519, or RSA below 3072 bits, still works but is the weakest link once key exchange is post-quantum. A public CA may not issue ML-DSA certificates yet; a private CA can, and current ghf clients accept them. Behind a reverse proxy, configure the same in the proxy: for nginx or Caddy that is a TLS library with X25519MLKEM768 support (OpenSSL 3.5 or later) and the group listed first.
+Behind a reverse proxy, the proxy must offer X25519MLKEM768, or ghf clients cannot connect to it. For nginx or Caddy that means a TLS library with ML-KEM (OpenSSL 3.5 or later) and the group listed first, for example `ssl_ecdh_curve X25519MLKEM768;` in nginx. Otherwise, set `GHF_TLS_ALLOW_CLASSICAL=1` on the clients.
+
+**Certificates.** Use an ML-DSA key where you can, otherwise RSA 3072 or larger, or ECDSA P-384. A key on P-256 or Ed25519, or RSA below 3072 bits, still works but is the weakest link once key exchange is post-quantum. Public CAs do not issue ML-DSA certificates yet, so an ML-DSA certificate comes from a private CA. Clients then trust that CA through `GHF_CA_CERT`, which names a PEM file with the CA certificate. When it is set, the client trusts only the CAs in that file. To make a CA and a server certificate with OpenSSL 3.5 or later:
+
+```bash
+# Once: the CA. Keep ca.key offline.
+openssl req -x509 -new -newkey ml-dsa-65 -nodes -keyout ca.key -out ca.pem \
+  -days 3650 -subj "/CN=ghf private CA"
+
+# For each server: a key and a certificate the CA signs.
+openssl req -new -newkey ml-dsa-65 -nodes -keyout key.pem -out server.csr -subj "/CN=ghf.example.com"
+printf 'subjectAltName=DNS:ghf.example.com\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n' > server.ext
+openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 397 \
+  -extfile server.ext -out cert.pem
+```
+
+Serve with `--tls-cert cert.pem --tls-key key.pem`, copy `ca.pem` to each client and set `GHF_CA_CERT` to its path. Browsers do not accept ML-DSA certificates yet. If people use the web viewer, put it behind a proxy with a public certificate, or give the server an RSA 3072 or P-384 certificate instead.
 
 **Settings.** Every flag also reads an environment variable:
 
@@ -43,7 +59,7 @@ For the certificate, use an ML-DSA key, or RSA 3072 or larger, or ECDSA P-384. A
 | Listen address | `--listen` | `GHF_LISTEN` |
 | TLS certificate | `--tls-cert` | `GHF_TLS_CERT` |
 | TLS key | `--tls-key` | `GHF_TLS_KEY` |
-| Refuse clients without post-quantum key exchange | `--tls-require-pq` | `GHF_TLS_REQUIRE_PQ` |
+| Also accept clients without post-quantum key exchange | `--tls-allow-classical` | `GHF_TLS_ALLOW_CLASSICAL` |
 
 The server logs to stderr.
 

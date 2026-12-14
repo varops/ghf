@@ -33,22 +33,22 @@ pub fn interactive(json: bool) -> bool {
     !json && std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+fn agent() -> Result<ureq::Agent> {
+    Ok(ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
         .timeout_connect(Some(Duration::from_secs(10)))
         .http_status_as_error(false)
-        .tls_config(crate::tls::config())
+        .tls_config(crate::tls::config()?)
         .build()
-        .into()
+        .into())
 }
 
 /// Fetch `/v1/info` from a server without any trust or auth.
 pub fn fetch_info(url: &str) -> Result<ServerInfo> {
-    let mut resp = agent()
+    let mut resp = agent()?
         .get(format!("{url}/v1/info"))
         .call()
-        .map_err(|e| err!(Server, "cannot reach {url}: {e}"))?;
+        .map_err(|e| err!(Server, "cannot reach {url}: {e}{}", crate::tls::hint(&e)))?;
     if !resp.status().is_success() {
         fail!(Server, "{url} returned HTTP {}", resp.status().as_u16());
     }
@@ -88,7 +88,7 @@ impl Remote {
             ),
         };
         Ok(Some(Self {
-            agent: agent(),
+            agent: agent()?,
             token: config::token(&url)?,
             url,
             repo: server.repository.clone(),
@@ -149,7 +149,12 @@ impl Remote {
     }
 
     fn net(&self, e: ureq::Error) -> Failure {
-        err!(Server, "cannot reach {}: {e}", self.url)
+        err!(
+            Server,
+            "cannot reach {}: {e}{}",
+            self.url,
+            crate::tls::hint(&e)
+        )
     }
 
     fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {

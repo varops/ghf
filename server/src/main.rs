@@ -49,9 +49,17 @@ enum Command {
         /// PEM private key.
         #[arg(long, env = "GHF_TLS_KEY", requires = "tls_cert")]
         tls_key: Option<PathBuf>,
-        /// Offer only the post-quantum hybrid key exchange (X25519MLKEM768)
-        /// and refuse clients that cannot do it.
-        #[arg(long, env = "GHF_TLS_REQUIRE_PQ", requires = "tls_cert")]
+        /// Also accept classical key exchange from clients that cannot do the
+        /// post-quantum hybrid X25519MLKEM768. Without it they are refused.
+        #[arg(long, env = "GHF_TLS_ALLOW_CLASSICAL", requires = "tls_cert")]
+        tls_allow_classical: bool,
+        /// Deprecated: refusing classical key exchange is now the default.
+        #[arg(
+            long,
+            env = "GHF_TLS_REQUIRE_PQ",
+            hide = true,
+            conflicts_with = "tls_allow_classical"
+        )]
         tls_require_pq: bool,
         /// Default retention after finalization.
         #[arg(long, default_value = "30d")]
@@ -225,7 +233,8 @@ fn main() {
             listen,
             tls_cert,
             tls_key,
-            tls_require_pq,
+            tls_allow_classical,
+            tls_require_pq: _,
             after_finalize,
             unfinalized_cap,
             prune_interval,
@@ -246,7 +255,9 @@ fn main() {
             rt.block_on(serve(
                 state,
                 listen,
-                tls_cert.zip(tls_key).map(|(c, k)| (c, k, tls_require_pq)),
+                tls_cert
+                    .zip(tls_key)
+                    .map(|(c, k)| (c, k, !tls_allow_classical)),
                 interval,
                 server_id,
             ));

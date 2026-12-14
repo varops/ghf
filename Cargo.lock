@@ -728,6 +728,7 @@ dependencies = [
  "humantime",
  "ignore",
  "notify",
+ "rcgen",
  "rusqlite",
  "rustls",
  "serde",

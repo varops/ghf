@@ -1,9 +1,9 @@
 //! HTTPS for the server.
 //!
-//! rustls with the aws-lc-rs provider, TLS 1.3 only. Key exchange prefers
-//! the post-quantum hybrid X25519MLKEM768; with `--tls-require-pq` it is the
-//! only group offered, so clients that cannot do it are refused instead of
-//! falling back to a classical exchange. Certificates may use ML-DSA, as well
+//! rustls with the aws-lc-rs provider, TLS 1.3 only. Key exchange is the
+//! post-quantum hybrid X25519MLKEM768 only, so clients that cannot do it are
+//! refused instead of falling back to a classical exchange;
+//! `--tls-allow-classical` lets them in. Certificates may use ML-DSA, as well
 //! as RSA or ECDSA keys.
 
 use std::path::Path;
