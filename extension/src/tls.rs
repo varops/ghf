@@ -8,10 +8,12 @@
 //! compiled in, and the provider is set explicitly rather than picked up from
 //! crate features.
 //!
-//! Server certificates are checked against the public WebPKI roots, or, when
-//! `GHF_CA_CERT` names a PEM file, against the CAs in that file only. A
-//! private CA is how a server gets an ML-DSA certificate today.
+//! Server certificates are checked against the public WebPKI roots, or
+//! against a private CA: the one saved for that server by
+//! `ghf trust --ca-cert`, else the one in `GHF_CA_CERT`. A private CA is how
+//! a server gets an ML-DSA certificate today.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use rustls::crypto::{CryptoProvider, aws_lc_rs};
@@ -33,16 +35,34 @@ pub fn provider(allow_classical: bool) -> CryptoProvider {
     p
 }
 
-pub fn config() -> Result<TlsConfig> {
+/// The CA certificates (PEM) to trust for `url` instead of the public roots:
+/// the CA saved with `ghf trust --ca-cert`, else `GHF_CA_CERT`, else none.
+pub fn ca_for(url: &str) -> Result<Option<String>> {
+    if let Some(pem) = crate::config::trusted(url)?.and_then(|t| t.ca_cert) {
+        return Ok(Some(pem));
+    }
+    match std::env::var_os("GHF_CA_CERT").filter(|p| !p.is_empty()) {
+        Some(path) => read_ca(Path::new(&path), "GHF_CA_CERT ").map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Read a PEM file of CA certificates, checking that it holds at least one.
+/// `label` prefixes error messages.
+pub fn read_ca(path: &Path, label: &str) -> Result<String> {
+    let pem = std::fs::read_to_string(path)
+        .map_err(|e| err!(Config, "{label}{}: {e}", path.display()))?;
+    ca_certs(pem.as_bytes()).map_err(|e| err!(Config, "{label}{}: {e}", path.display()))?;
+    Ok(pem)
+}
+
+/// TLS settings that trust `ca` (PEM) if given, else the public roots.
+pub fn config(ca: Option<&str>) -> Result<TlsConfig> {
     let mut b = TlsConfig::builder()
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(provider(allow_classical())));
-    if let Some(path) = std::env::var_os("GHF_CA_CERT").filter(|p| !p.is_empty()) {
-        let path = std::path::PathBuf::from(path);
-        let pem = std::fs::read(&path)
-            .map_err(|e| err!(Config, "GHF_CA_CERT {}: {e}", path.display()))?;
-        let certs =
-            ca_certs(&pem).map_err(|e| err!(Config, "GHF_CA_CERT {}: {e}", path.display()))?;
+    if let Some(pem) = ca {
+        let certs = ca_certs(pem.as_bytes()).map_err(|e| err!(Config, "CA certificates: {e}"))?;
         b = b.root_certs(RootCerts::new_with_certs(&certs));
     }
     Ok(b.build())
@@ -72,8 +92,8 @@ pub fn hint(e: &ureq::Error) -> &'static str {
     if handshake && !allow_classical() {
         " (the server may not support post-quantum key exchange X25519MLKEM768; \
          upgrade it, or set GHF_TLS_ALLOW_CLASSICAL=1)"
-    } else if s.contains("UnknownIssuer") && std::env::var_os("GHF_CA_CERT").is_none() {
-        " (for a server with a private CA certificate, set GHF_CA_CERT to the CA's PEM file)"
+    } else if s.contains("UnknownIssuer") {
+        " (if the server uses a private CA, run `ghf trust --ca-cert FILE` or set GHF_CA_CERT)"
     } else {
         ""
     }

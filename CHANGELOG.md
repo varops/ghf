@@ -5,8 +5,12 @@
 ### Security
 
 - **Post-quantum key exchange is required.** The client and the server now offer only the hybrid X25519MLKEM768 and refuse classical key exchange. Clients from 0.1.0-rc.5 already offer the hybrid and are unaffected. Clients from 0.1.0-rc.4 or earlier cannot connect to a server that terminates TLS itself unless it runs with `--tls-allow-classical` (`GHF_TLS_ALLOW_CLASSICAL`). A client that has to reach a server or proxy without ML-KEM can set `GHF_TLS_ALLOW_CLASSICAL=1`; a handshake failure now says so. `--tls-require-pq` is the default now, so the flag does nothing and is hidden. See [Upgrading to post-quantum TLS](docs/upgrading.md) for the upgrade order.
-- **Private CAs, for ML-DSA certificates.** `GHF_CA_CERT` names a PEM file of CA certificates for the client to trust instead of the public roots. This is how a server uses an ML-DSA certificate, which public CAs do not issue yet. [docs/server.md](docs/server.md) shows how to make one with OpenSSL.
+- **Private CAs, for ML-DSA certificates.** `ghf trust --ca-cert FILE` (and `ghf init --trust --ca-cert FILE`) saves a private CA for one server and checks that server against it instead of the public roots. `GHF_CA_CERT` sets a CA file for every server without a saved one. This is how a server uses an ML-DSA certificate, which public CAs do not issue yet. [docs/server.md](docs/server.md) shows how to make one with OpenSSL.
 - **Signed releases.** Every release archive has an ML-DSA-65 signature (`.sig`) made with the key in [docs/release-key.pem](docs/release-key.pem). The README shows how to check one.
+
+### Fixed
+
+- **`ghf-server` from release archives can serve TLS.** In 0.1.0-rc.4 and earlier, the release build compiled client and server together, and `ghf-server --tls-cert` panicked at startup (`Could not automatically determine the process-level CryptoProvider`). Releases now build each binary on its own, as `cargo install` does, and CI starts the built server with TLS before publishing.
 
 ## 0.1.0-rc.5 — 2026-12-03
 

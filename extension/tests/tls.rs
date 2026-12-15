@@ -103,3 +103,69 @@ fn allowing_classical_still_negotiates_with_a_default_server() {
         .with("GHF_TLS_ALLOW_CLASSICAL", "1");
     m.hf(&work, &init_args(&server)).ok();
 }
+
+/// One machine, two servers with different private CAs, each saved with
+/// `trust --ca-cert`. A server's saved CA wins over `GHF_CA_CERT`.
+#[test]
+fn each_server_keeps_its_own_saved_ca() {
+    let root = tempdir("tls-per-server");
+    let (ra, rb) = (root.join("a"), root.join("b"));
+    fs::create_dir_all(&ra).unwrap();
+    fs::create_dir_all(&rb).unwrap();
+    let (sa, ca_a) = tls_server(&ra);
+    let (sb, ca_b) = tls_server(&rb);
+    let (_, work_a) = repo(&ra);
+    let (_, work_b) = repo(&rb);
+    let m = Machine::new(&root, "m").with("GHF_TOKEN", &sa.token);
+
+    // Server A: init and trust in one step.
+    let mut args = init_args(&sa);
+    args.extend(["--ca-cert", ca_a.to_str().unwrap()]);
+    assert_eq!(m.hf(&work_a, &args).ok()["trusted"], true);
+    // Server B: init, then trust with its CA.
+    m.hf(
+        &work_b,
+        &["init", "--server", &sb.url, "--repository", "acme/proj"],
+    )
+    .ok();
+    let r = m.hf(&work_b, &["trust", "--ca-cert", ca_b.to_str().unwrap()]);
+    assert_eq!(r.ok()["ca_cert"], true);
+
+    // The saved CA is a copy: the files can go.
+    fs::remove_file(&ca_a).unwrap();
+    fs::remove_file(&ca_b).unwrap();
+
+    fs::write(work_a.join("a.txt"), "a").unwrap();
+    m.hf(&work_a, &["checkpoint"]).ok();
+    m.hf(&work_a, &["sync"]).ok();
+    // B's own token, and a GHF_CA_CERT naming the wrong CA, which B ignores.
+    let wrong = root.join("wrong.pem");
+    fs::copy(ra.join("ca.pem").with_file_name("cert.pem"), &wrong).unwrap();
+    let mb = m
+        .with("GHF_TOKEN", &sb.token)
+        .with("GHF_CA_CERT", wrong.to_str().unwrap());
+    fs::write(work_b.join("b.txt"), "b").unwrap();
+    mb.hf(&work_b, &["checkpoint"]).ok();
+    mb.hf(&work_b, &["sync"]).ok();
+}
+
+#[test]
+fn init_ca_cert_needs_trust() {
+    let root = tempdir("tls-init-ca");
+    let (server, ca) = tls_server(&root);
+    let (_, work) = repo(&root);
+    let m = connected(&root, "a", &server);
+    let out = m
+        .cmd(&work)
+        .args([
+            "init",
+            "--server",
+            &server.url,
+            "--ca-cert",
+            ca.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--trust"));
+}

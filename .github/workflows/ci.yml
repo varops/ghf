@@ -24,3 +24,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # Build each package on its own, as releases and `cargo install` do,
+      # and check that the server binary serves TLS.
+      - run: cargo build --locked -p git-hf
+      - run: cargo build --locked -p ghf-server
+      - shell: bash
+        run: bash scripts/smoke-tls.sh target/debug ${{ runner.os == 'Windows' && '.exe' || '' }}

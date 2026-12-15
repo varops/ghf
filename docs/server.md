@@ -35,7 +35,7 @@ ghf-server --data-dir /var/lib/ghf serve \
 
 Behind a reverse proxy, the proxy must offer X25519MLKEM768, or ghf clients cannot connect to it. For nginx, that means OpenSSL 3.5 or later and `ssl_ecdh_curve X25519MLKEM768:X25519;`. Caddy and other servers built with Go 1.24 or later offer it by default. Otherwise, set `GHF_TLS_ALLOW_CLASSICAL=1` on the clients. [Upgrading](upgrading.md) shows how to check a proxy.
 
-**Certificates.** Use an ML-DSA key where you can, otherwise RSA 3072 or larger, or ECDSA P-384. A key on P-256 or Ed25519, or RSA below 3072 bits, still works but is the weakest link once key exchange is post-quantum. Public CAs do not issue ML-DSA certificates yet, so an ML-DSA certificate comes from a private CA. Clients then trust that CA through `GHF_CA_CERT`, which names a PEM file with the CA certificate. When it is set, the client trusts only the CAs in that file. To make a CA and a server certificate with OpenSSL 3.5 or later:
+**Certificates.** Use an ML-DSA key where you can, otherwise RSA 3072 or larger, or ECDSA P-384. A key on P-256 or Ed25519, or RSA below 3072 bits, still works but is the weakest link once key exchange is post-quantum. Public CAs do not issue ML-DSA certificates yet, so an ML-DSA certificate comes from a private CA. Each client saves that CA for the server with `ghf trust --ca-cert ca.pem`, and then checks the server against it instead of the public roots. `GHF_CA_CERT` does the same for every server without a saved CA. To make a CA and a server certificate with OpenSSL 3.5 or later:
 
 ```bash
 # Once: the CA. Keep ca.key offline.
@@ -49,7 +49,7 @@ openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 
   -extfile server.ext -out cert.pem
 ```
 
-Serve with `--tls-cert cert.pem --tls-key key.pem`, copy `ca.pem` to each client and set `GHF_CA_CERT` to its path. Browsers do not accept ML-DSA certificates yet. If people use the web viewer, put it behind a proxy with a public certificate, or give the server an RSA 3072 or P-384 certificate instead.
+Serve with `--tls-cert cert.pem --tls-key key.pem`, copy `ca.pem` to each client and run `ghf trust --ca-cert ca.pem` there. Browsers do not accept ML-DSA certificates yet. If people use the web viewer, put it behind a proxy with a public certificate, or give the server an RSA 3072 or P-384 certificate instead.
 
 **Settings.** Every flag also reads an environment variable:
 

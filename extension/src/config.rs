@@ -284,6 +284,9 @@ struct TrustFile {
 pub struct TrustedServer {
     pub server_id: String,
     pub trusted_at: i64,
+    /// CA certificates (PEM) for this server, from `ghf trust --ca-cert`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_cert: Option<String>,
 }
 
 fn trust_path() -> Result<PathBuf> {
@@ -303,14 +306,18 @@ pub fn trusted(url: &str) -> Result<Option<TrustedServer>> {
     Ok(f.servers.get(url).cloned())
 }
 
-pub fn trust(url: &str, server_id: &str) -> Result<()> {
+/// Trust `url` as `server_id`. `ca_cert` (PEM) replaces the server's saved CA;
+/// `None` keeps it.
+pub fn trust(url: &str, server_id: &str, ca_cert: Option<String>) -> Result<()> {
     let path = trust_path()?;
     let mut f: TrustFile = read_toml(&path)?;
+    let ca_cert = ca_cert.or_else(|| f.servers.get(url).and_then(|t| t.ca_cert.clone()));
     f.servers.insert(
         url.to_owned(),
         TrustedServer {
             server_id: server_id.to_owned(),
             trusted_at: ghf_proto::id::now_ms(),
+            ca_cert,
         },
     );
     write_private(&path, &toml::to_string(&f).expect("serialize trust"))

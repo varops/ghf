@@ -3,7 +3,7 @@
 This guide covers the upgrade from 0.1.0-rc.5 or earlier to the release that requires post-quantum key exchange. That release changes three things:
 
 - **Key exchange.** The client and the server accept only the hybrid X25519MLKEM768 (ML-KEM-768 combined with X25519) and refuse classical key exchange.
-- **Private CAs.** `GHF_CA_CERT` lets clients trust a private CA, so a server can use an ML-DSA certificate.
+- **Private CAs.** `ghf trust --ca-cert` saves a private CA for one server, so that server can use an ML-DSA certificate.
 - **Signed releases.** Each release archive comes with an ML-DSA-65 signature.
 
 Nothing stored changes. `server.db`, tokens, local stores, `.ghf` files and trusted servers carry over as they are. To roll back, reinstall the previous binaries.
@@ -53,12 +53,12 @@ An ML-DSA certificate makes server authentication post-quantum too. Public CAs d
 
 1. **Upgrade every client.** Clients on 0.1.0-rc.5 and earlier cannot trust a private CA.
 2. **Create the CA and the certificate.** Use the commands in [Certificates](server.md#serve).
-3. **Give each client the CA.** Copy `ca.pem` to each machine and set `GHF_CA_CERT` to its path.
+3. **Give each client the CA.** Copy `ca.pem` to each machine. The server still has its old certificate, so save a bundle that trusts both the old and the new one: `cat ca.pem /etc/ssl/cert.pem > ghf-ca.pem` on macOS (`/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu), then `ghf trust --ca-cert ghf-ca.pem`.
 4. **Switch the server.** Restart it with the new `--tls-cert` and `--tls-key`.
 
 Clients do not need to trust the server again. ghf identifies a server by the id in its data directory, not by its certificate.
 
-`GHF_CA_CERT` replaces the public roots for every server the machine connects to. If the machine also uses a ghf server with a public certificate, add the public roots to the file: `cat ca.pem /etc/ssl/cert.pem > ghf-ca.pem` on macOS, or `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu.
+After the switch, run `ghf trust --ca-cert ca.pem` on each client to trust only the private CA for this server. A CA saved with `--ca-cert` applies to that server alone, so other servers the machine uses keep the public roots. `GHF_CA_CERT` sets one CA file for every server without a saved CA; use it only when every server shares the CA.
 
 Browsers do not accept ML-DSA certificates yet. If people use the web viewer, serve it through a proxy with a public RSA 3072 or P-384 certificate.
 
@@ -72,5 +72,5 @@ From this release on, check each download against [release-key.pem](release-key.
 |---|---|---|
 | `received fatal alert: HandshakeFailure (the server may not support post-quantum key exchange X25519MLKEM768; …)` | A new client reached a server or proxy without ML-KEM. | [Check the proxy](#1-check-your-reverse-proxy), or set `GHF_TLS_ALLOW_CLASSICAL=1`. |
 | `received fatal alert: HandshakeFailure` from a client on 0.1.0-rc.4 or earlier | The new server refuses its classical key exchange. | Upgrade the client, or run the server with `--tls-allow-classical`. |
-| `invalid peer certificate: UnknownIssuer` | The server's certificate comes from a CA the client does not trust. | Set `GHF_CA_CERT` to the CA's PEM file. |
-| `GHF_CA_CERT …` with `E_CONFIG` | The file is missing or holds no certificate. | Fix the path, or the file's contents. |
+| `invalid peer certificate: UnknownIssuer` | The server's certificate comes from a CA the client does not trust. | Run `ghf trust --ca-cert` with the CA's PEM file. |
+| `--ca-cert …` or `GHF_CA_CERT …` with `E_CONFIG` | The file is missing or holds no certificate. | Fix the path, or the file's contents. |

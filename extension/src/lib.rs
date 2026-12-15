@@ -277,6 +277,7 @@ fn dispatch(env: &Env, command: &Command) -> Result<Out> {
             repository,
             strict,
             trust,
+            ca_cert,
             force,
         } => cmd::init(
             env,
@@ -285,6 +286,7 @@ fn dispatch(env: &Env, command: &Command) -> Result<Out> {
                 repository: repository.clone(),
                 strict: *strict,
                 trust: *trust,
+                ca_cert: ca_cert.clone(),
                 force: *force,
             },
         ),
@@ -306,7 +308,7 @@ fn dispatch(env: &Env, command: &Command) -> Result<Out> {
             },
         ),
         Command::Sync { background } => cmd::sync(env, *background),
-        Command::Trust { url } => cmd::trust(env, url.clone()),
+        Command::Trust { url, ca_cert } => cmd::trust(env, url.clone(), ca_cert.as_deref()),
         Command::Login { server } => cmd::login(env, server.clone()),
         Command::Prune { dry_run } => cmd::prune(env, *dry_run),
         Command::Hook { .. } | Command::Watch { .. } | Command::Tail { .. } => {
