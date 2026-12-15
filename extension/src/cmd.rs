@@ -92,10 +92,16 @@ pub struct InitArgs {
     pub repository: Option<String>,
     pub strict: bool,
     pub trust: bool,
+    pub ca_cert: Option<std::path::PathBuf>,
     pub force: bool,
 }
 
 pub fn init(env: &Env, a: InitArgs) -> Result<Out> {
+    let ca = a
+        .ca_cert
+        .as_deref()
+        .map(|p| crate::tls::read_ca(p, "--ca-cert "))
+        .transpose()?;
     let repo = Repo::discover(&env.cwd)?;
     let path = repo.root.join(config::FILE_NAME);
     let existing = RepoConfig::load(&repo.root)?;
@@ -151,11 +157,11 @@ pub fn init(env: &Env, a: InitArgs) -> Result<Out> {
     let mut trusted = false;
     if let Some(s) = &cfg.server {
         let url = config::normalize_url(&s.url)?;
-        if config::trusted(&url)?.is_some() {
+        if config::trusted(&url)?.is_some() && ca.is_none() {
             trusted = true;
         } else if a.trust {
-            let info = remote::fetch_info(&url)?;
-            config::trust(&url, &info.server_id)?;
+            let info = remote::fetch_info_with(&url, ca.as_deref())?;
+            config::trust(&url, &info.server_id, ca)?;
             trusted = true;
         } else if env.prompt() {
             trusted = Remote::connect(&ws, true).is_ok();
@@ -189,7 +195,10 @@ pub fn init(env: &Env, a: InitArgs) -> Result<Out> {
     ))
 }
 
-pub fn trust(env: &Env, url: Option<String>) -> Result<Out> {
+pub fn trust(env: &Env, url: Option<String>, ca_cert: Option<&std::path::Path>) -> Result<Out> {
+    let ca = ca_cert
+        .map(|p| crate::tls::read_ca(p, "--ca-cert "))
+        .transpose()?;
     let url = match url {
         Some(u) => config::normalize_url(&u)?,
         None => {
@@ -202,10 +211,11 @@ pub fn trust(env: &Env, url: Option<String>) -> Result<Out> {
             config::normalize_url(&s.url)?
         }
     };
-    let info = remote::fetch_info(&url)?;
-    config::trust(&url, &info.server_id)?;
+    let info = remote::fetch_info_with(&url, ca.as_deref())?;
+    let private_ca = ca.is_some();
+    config::trust(&url, &info.server_id, ca)?;
     Ok(Out::new(
-        json!({"url": url, "server_id": info.server_id, "version": info.version}),
+        json!({"url": url, "server_id": info.server_id, "version": info.version, "ca_cert": private_ca}),
         format!("trusted {url} (server id {})", info.server_id),
     ))
 }

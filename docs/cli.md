@@ -119,12 +119,13 @@ The fields fit the state: `closed_at` from `closed` on, `finalized_at` and exact
 
 ## Commands
 
-### `init [--server URL] [--repository owner/name] [--strict] [--trust] [--force]`
+### `init [--server URL] [--repository owner/name] [--strict] [--trust [--ca-cert FILE]] [--force]`
 
 Writes `.ghf` and sets up the local store under `<git-common-dir>/ghf/`.
 
 - **`--repository`** defaults to the `origin` remote's `owner/name`.
 - **`--trust`** trusts the server without prompting.
+- **`--ca-cert FILE`** goes with `--trust`, as in `trust --ca-cert`.
 - **Without a server,** checkpoints stay local.
 
 Data: `{path, created, config, context, trusted}`.
@@ -176,9 +177,10 @@ Data:
  pulled_traces, pulled_checkpoints, pending, rejected[], refused_holds[], trace_conflicts[]}
 ```
 
-### `trust [URL]` · `login [--server URL]`
+### `trust [URL] [--ca-cert FILE]` · `login [--server URL]`
 
 - **`trust`** records the server's id in `~/.config/ghf/trust.toml`. Without this, nothing is uploaded.
+- **`trust --ca-cert FILE`** also saves the CA certificates in `FILE` (PEM) for this server, and checks its certificate against them instead of the public roots. Use it for a server with a private-CA certificate, such as an ML-DSA one. The certificates are copied, so the file can move. Running `trust` again without `--ca-cert` keeps them.
 - **`login`** reads a token from stdin into `~/.config/ghf/credentials.toml` (mode 0600). `$GHF_TOKEN` takes precedence over the saved token.
 
 ### `trace list [--state S] [--all]`
@@ -355,6 +357,8 @@ unfinalized_cap = "90d"
 | `GHF_SYNC` | `manual` disables background sync |
 | `GHF_CONFIG_DIR` | User config directory (default `$XDG_CONFIG_HOME/ghf` or `~/.config/ghf`) |
 | `GHF_ALLOW_INSECURE` | `1` allows plain `http://` to non-local hosts |
+| `GHF_CA_CERT` | PEM file of CA certificates to trust instead of the public roots, for every server without a CA saved by `trust --ca-cert` |
+| `GHF_TLS_ALLOW_CLASSICAL` | `1` allows classical key exchange with a server that cannot do X25519MLKEM768 |
 | `GHF_GC_GRACE` | Minimum object age before local GC deletes it (default `1h`) |
 | `GHF_IDEMPOTENCY_STALE` | Age after which an unfinished idempotency key counts as crashed and may run again (default `10m`) |
 | `GHF_TIMING` | Print capture phase timings to stderr |

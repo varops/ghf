@@ -44,6 +44,10 @@ pub enum Command {
         /// Trust the server without prompting.
         #[arg(long)]
         trust: bool,
+        /// Check the server's certificate against the CA certificates in
+        /// this PEM file, saved for this server, instead of the public roots.
+        #[arg(long, value_name = "FILE", requires = "trust")]
+        ca_cert: Option<std::path::PathBuf>,
         /// Overwrite an existing .ghf.
         #[arg(long)]
         force: bool,
@@ -77,6 +81,10 @@ pub enum Command {
     Trust {
         /// Server URL; defaults to the one in .ghf.
         url: Option<String>,
+        /// Check the server's certificate against the CA certificates in
+        /// this PEM file, saved for this server, instead of the public roots.
+        #[arg(long, value_name = "FILE")]
+        ca_cert: Option<std::path::PathBuf>,
     },
     /// Save a server token (read from stdin) to the user credentials file.
     Login {

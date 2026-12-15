@@ -43,8 +43,8 @@ ghf never writes into Git history. Your commits, branches, refs and history are 
 Download the archive for your platform from [Releases](https://github.com/varops/ghf/releases). Each archive holds the client as `ghf` and `git-hf` (the same program under two names) plus `ghf-server`. Put them on your `PATH`:
 
 ```bash
-tar -xzf ghf-v0.1.0-rc.5-aarch64-apple-darwin.tar.gz
-sudo cp ghf-v0.1.0-rc.5-aarch64-apple-darwin/{ghf,git-hf,ghf-server} /usr/local/bin/
+tar -xzf ghf-v0.1.0-rc.6-aarch64-apple-darwin.tar.gz
+sudo cp ghf-v0.1.0-rc.6-aarch64-apple-darwin/{ghf,git-hf,ghf-server} /usr/local/bin/
 ```
 
 Or build from source with Rust 1.89 or later:
@@ -75,7 +75,7 @@ ghf-server --data-dir /var/lib/ghf serve --listen 0.0.0.0:7878 \
 
 `token create` prints the token once. Store it in your secret manager.
 
-**TLS is required.** Clients refuse plain `http://` for any host other than localhost. Either pass a certificate and key as above, or run the server behind a reverse proxy that terminates TLS.
+**TLS is required.** Clients refuse plain `http://` for any host other than localhost. Either pass a certificate and key as above, or run the server behind a reverse proxy that terminates TLS. Clients require post-quantum key exchange, so the proxy must offer X25519MLKEM768; see [Post-quantum TLS](server.md#serve).
 
 See the [server guide](server.md) for retention, backups and token scopes.
 

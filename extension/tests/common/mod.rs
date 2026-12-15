@@ -130,6 +130,8 @@ impl Machine {
             .env_remove("GHF_TOKEN")
             .env_remove("GHF_WRITER")
             .env_remove("GHF_STRICT")
+            .env_remove("GHF_CA_CERT")
+            .env_remove("GHF_TLS_ALLOW_CLASSICAL")
             .env("GHF_CONFIG_DIR", &self.config)
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@example.com")
@@ -258,9 +260,14 @@ impl Server {
             .port();
         let args: Vec<String> = extra.iter().map(|s| s.to_string()).collect();
         let child = Self::spawn(&data, port, &args);
+        let scheme = if args.iter().any(|a| a == "--tls-cert") {
+            "https"
+        } else {
+            "http"
+        };
         let s = Self {
             child,
-            url: format!("http://127.0.0.1:{port}"),
+            url: format!("{scheme}://127.0.0.1:{port}"),
             data,
             token,
             args,

@@ -33,22 +33,33 @@ pub fn interactive(json: bool) -> bool {
     !json && std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+/// An HTTP agent for `url`. `ca` (PEM) overrides the CA saved for the server
+/// or set in `GHF_CA_CERT`.
+fn agent(url: &str, ca: Option<&str>) -> Result<ureq::Agent> {
+    let ca = match ca {
+        Some(c) => Some(c.to_owned()),
+        None => crate::tls::ca_for(url)?,
+    };
+    Ok(ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
         .timeout_connect(Some(Duration::from_secs(10)))
         .http_status_as_error(false)
-        .tls_config(crate::tls::config())
+        .tls_config(crate::tls::config(ca.as_deref())?)
         .build()
-        .into()
+        .into())
 }
 
 /// Fetch `/v1/info` from a server without any trust or auth.
 pub fn fetch_info(url: &str) -> Result<ServerInfo> {
-    let mut resp = agent()
+    fetch_info_with(url, None)
+}
+
+/// [`fetch_info`], trusting the CA certificates in `ca` (PEM) if given.
+pub fn fetch_info_with(url: &str, ca: Option<&str>) -> Result<ServerInfo> {
+    let mut resp = agent(url, ca)?
         .get(format!("{url}/v1/info"))
         .call()
-        .map_err(|e| err!(Server, "cannot reach {url}: {e}"))?;
+        .map_err(|e| err!(Server, "cannot reach {url}: {e}{}", crate::tls::hint(&e)))?;
     if !resp.status().is_success() {
         fail!(Server, "{url} returned HTTP {}", resp.status().as_u16());
     }
@@ -79,7 +90,7 @@ impl Remote {
                 if !matches!(line.trim(), "y" | "Y" | "yes") {
                     fail!(UntrustedServer, "server {url} was not trusted");
                 }
-                config::trust(&url, &info.server_id)?;
+                config::trust(&url, &info.server_id, None)?;
                 config::trusted(&url)?.expect("just trusted")
             }
             None => fail!(
@@ -88,7 +99,7 @@ impl Remote {
             ),
         };
         Ok(Some(Self {
-            agent: agent(),
+            agent: agent(&url, None)?,
             token: config::token(&url)?,
             url,
             repo: server.repository.clone(),
@@ -149,7 +160,12 @@ impl Remote {
     }
 
     fn net(&self, e: ureq::Error) -> Failure {
-        err!(Server, "cannot reach {}: {e}", self.url)
+        err!(
+            Server,
+            "cannot reach {}: {e}{}",
+            self.url,
+            crate::tls::hint(&e)
+        )
     }
 
     fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
