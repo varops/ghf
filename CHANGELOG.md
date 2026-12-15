@@ -4,7 +4,7 @@
 
 ### Security
 
-- **Post-quantum key exchange is required.** The client and the server now offer only the hybrid X25519MLKEM768 and refuse classical key exchange. Clients older than this release cannot connect to a server that terminates TLS itself unless it runs with `--tls-allow-classical` (`GHF_TLS_ALLOW_CLASSICAL`). A client that has to reach a server or proxy without ML-KEM can set `GHF_TLS_ALLOW_CLASSICAL=1`; a handshake failure now says so. `--tls-require-pq` is the default now, so the flag does nothing and is hidden. See [Post-quantum TLS](docs/server.md).
+- **Post-quantum key exchange is required.** The client and the server now offer only the hybrid X25519MLKEM768 and refuse classical key exchange. Clients from 0.1.0-rc.5 already offer the hybrid and are unaffected. Clients from 0.1.0-rc.4 or earlier cannot connect to a server that terminates TLS itself unless it runs with `--tls-allow-classical` (`GHF_TLS_ALLOW_CLASSICAL`). A client that has to reach a server or proxy without ML-KEM can set `GHF_TLS_ALLOW_CLASSICAL=1`; a handshake failure now says so. `--tls-require-pq` is the default now, so the flag does nothing and is hidden. See [Upgrading to post-quantum TLS](docs/upgrading.md) for the upgrade order.
 - **Private CAs, for ML-DSA certificates.** `GHF_CA_CERT` names a PEM file of CA certificates for the client to trust instead of the public roots. This is how a server uses an ML-DSA certificate, which public CAs do not issue yet. [docs/server.md](docs/server.md) shows how to make one with OpenSSL.
 - **Signed releases.** Every release archive has an ML-DSA-65 signature (`.sig`) made with the key in [docs/release-key.pem](docs/release-key.pem). The README shows how to check one.
 

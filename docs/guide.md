@@ -75,7 +75,7 @@ ghf-server --data-dir /var/lib/ghf serve --listen 0.0.0.0:7878 \
 
 `token create` prints the token once. Store it in your secret manager.
 
-**TLS is required.** Clients refuse plain `http://` for any host other than localhost. Either pass a certificate and key as above, or run the server behind a reverse proxy that terminates TLS.
+**TLS is required.** Clients refuse plain `http://` for any host other than localhost. Either pass a certificate and key as above, or run the server behind a reverse proxy that terminates TLS. Clients require post-quantum key exchange, so the proxy must offer X25519MLKEM768; see [Post-quantum TLS](server.md#serve).
 
 See the [server guide](server.md) for retention, backups and token scopes.
 
