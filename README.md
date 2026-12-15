@@ -12,7 +12,7 @@ ghf sits next to Git, not inside it. It writes nothing into commits, messages, r
 - **Git** holds accepted history.
 - **ghf** holds recoverable working history, with its own retention, permissions and sync.
 
-**Status: 0.1.0-rc.5.** The full MVP is implemented: capture, sync, restore and apply, and the trace lifecycle.
+**Status: 0.1.0-rc.6.** The full MVP is implemented: capture, sync, restore and apply, and the trace lifecycle.
 
 ## What it does for a fleet
 
@@ -43,7 +43,7 @@ You can also download the binaries from [Releases](https://github.com/varops/ghf
 
 ```bash
 openssl pkeyutl -verify -rawin -pubin -inkey release-key.pem \
-  -in ghf-v0.1.0-x86_64-unknown-linux-gnu.tar.gz -sigfile ghf-v0.1.0-x86_64-unknown-linux-gnu.tar.gz.sig
+  -in ghf-v0.1.0-rc.6-x86_64-unknown-linux-gnu.tar.gz -sigfile ghf-v0.1.0-rc.6-x86_64-unknown-linux-gnu.tar.gz.sig
 ```
 
 Take `release-key.pem` from this repository rather than from the archive you are checking.

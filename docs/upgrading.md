@@ -1,6 +1,6 @@
 # Upgrading to post-quantum TLS
 
-This guide covers the upgrade from 0.1.0-rc.5 or earlier to the release that requires post-quantum key exchange. That release changes three things:
+This guide covers the upgrade from 0.1.0-rc.5 or earlier to 0.1.0-rc.6, which requires post-quantum key exchange. It changes three things:
 
 - **Key exchange.** The client and the server accept only the hybrid X25519MLKEM768 (ML-KEM-768 combined with X25519) and refuse classical key exchange.
 - **Private CAs.** `ghf trust --ca-cert` saves a private CA for one server, so that server can use an ML-DSA certificate.
